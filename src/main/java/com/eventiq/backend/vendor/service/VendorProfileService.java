@@ -1,5 +1,7 @@
 package com.eventiq.backend.vendor.service;
 
+import com.eventiq.backend.common.dto.CursorCodec;
+import com.eventiq.backend.common.dto.CursorPage;
 import com.eventiq.backend.common.exception.ConflictException;
 import com.eventiq.backend.common.exception.ResourceNotFoundException;
 import com.eventiq.backend.user.entity.User;
@@ -10,11 +12,15 @@ import com.eventiq.backend.vendor.entity.VendorCategory;
 import com.eventiq.backend.vendor.entity.VendorProfile;
 import com.eventiq.backend.vendor.entity.VerificationStatus;
 import com.eventiq.backend.vendor.repository.VendorProfileRepository;
+import com.eventiq.backend.vendor.repository.VendorProfileSpecifications;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +94,41 @@ public class VendorProfileService {
         log.info("Vendor {} verification set to {} (reason: {})",
                 vendorProfileId, decision.decision(), decision.reason());
         return saved;
+    }
+
+    /**
+     * Public search entry point for search/ (per Section 2, it calls this
+     * rather than touching {@link VendorProfileRepository} directly).
+     * Always scoped to VERIFIED vendors only — an unverified or
+     * rejected/suspended vendor must never appear in public search results,
+     * regardless of what filters are requested.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<VendorProfile> searchVerified(
+            String category, String county, BigDecimal minRating, String cursor, int pageSize) {
+        CursorCodec.Cursor decoded = cursor != null ? CursorCodec.decode(cursor) : null;
+
+        var spec = VendorProfileSpecifications.allOf(
+                VendorProfileSpecifications.isVerified(),
+                VendorProfileSpecifications.hasCategory(category),
+                VendorProfileSpecifications.hasCounty(county),
+                VendorProfileSpecifications.hasMinRating(minRating),
+                decoded != null ? VendorProfileSpecifications.before(decoded.createdAt(), decoded.id()) : null);
+
+        var pageable = PageRequest.of(0, pageSize + 1,
+                org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Order.desc("createdAt"),
+                        org.springframework.data.domain.Sort.Order.desc("id")));
+
+        List<VendorProfile> rows = vendorProfileRepository.findAll(spec, pageable).getContent();
+
+        boolean hasMore = rows.size() > pageSize;
+        List<VendorProfile> page = hasMore ? rows.subList(0, pageSize) : rows;
+        String nextCursor = hasMore
+                ? CursorCodec.encode(page.get(page.size() - 1).getCreatedAt(), page.get(page.size() - 1).getId())
+                : null;
+
+        return new CursorPage<>(page, nextCursor, hasMore);
     }
 
     private void applyRequest(VendorProfile profile, VendorProfileRequest request) {
