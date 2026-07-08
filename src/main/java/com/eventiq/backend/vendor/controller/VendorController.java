@@ -103,6 +103,14 @@ public class VendorController {
 
     @GetMapping("/{vendorId}")
     @Operation(summary = "Get a vendor's public profile by id")
+    // No @PreAuthorize here — any authenticated user (any role) can view.
+    // Not opened to anonymous requests: making this route public in
+    // SecurityConfig would require a URL pattern like "/api/v1/vendors/*",
+    // which also matches "/api/v1/vendors/me" and would incorrectly bypass
+    // that route's role check at the filter-chain level. Revisit if
+    // anonymous vendor browsing becomes a real product requirement — the
+    // clean fix then is a distinct path prefix (e.g. /api/v1/vendors/public/{id}),
+    // not a broader wildcard.
     public ResponseEntity<VendorProfileResponse> getById(@PathVariable UUID vendorId) {
         var profile = vendorProfileService.getById(vendorId);
         return ResponseEntity.ok(vendorMapper.toResponse(profile));
