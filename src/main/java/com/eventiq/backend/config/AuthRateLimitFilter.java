@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
@@ -18,9 +20,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Applies a per-IP, per-endpoint rate limit to the auth endpoints (Section
  * 3: "Redis-backed rate limiter on auth endpoints (login, OTP, password
- * reset)"). Runs before Spring Security's filter chain entry so abusive
- * traffic never reaches the authentication provider (and never triggers
- * BCrypt's deliberately expensive hashing).
+ * reset)"). Ordered to run before Spring Security's FilterChainProxy
+ * (registered at order -100) so abusive traffic never reaches the
+ * authentication provider and never triggers BCrypt's deliberately
+ * expensive hashing.
  *
  * Note: this throttles by client IP, which is imperfect behind shared
  * NAT/proxies. A future iteration should add a secondary per-account lockout
@@ -28,6 +31,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * throttling alone is a coarse first line of defense, not a complete one.
  */
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @RequiredArgsConstructor
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
