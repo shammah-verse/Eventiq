@@ -77,6 +77,9 @@ app:
     auth:
       capacity: ${RATE_LIMIT_AUTH_CAPACITY:5}
       window-seconds: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:60}
+  seed:
+    admin-email: ${ADMIN_EMAIL:}
+    admin-password: ${ADMIN_PASSWORD:}
 
 logging:
   level:
