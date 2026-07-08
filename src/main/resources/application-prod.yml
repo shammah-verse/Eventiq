@@ -1,0 +1,17 @@
+spring:
+  jpa:
+    show-sql: false
+
+  flyway:
+    baseline-on-migrate: false
+
+app:
+  cors:
+    # Must be set explicitly via CORS_ALLOWED_ORIGINS env var in production.
+    # No wildcard, no localhost fallback in this profile.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+logging:
+  level:
+    com.eventiq.backend: INFO
+    org.hibernate.SQL: WARN
