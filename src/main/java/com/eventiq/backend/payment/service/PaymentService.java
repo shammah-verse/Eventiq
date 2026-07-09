@@ -36,7 +36,16 @@ public class PaymentService {
     private final WalletService walletService;
     private final ApplicationEventPublisher eventPublisher;
 
-    @Transactional
+    /**
+     * Deliberately NOT @Transactional: {@code darajaClient.initiateStkPush}
+     * is a network call to Safaricom that can take seconds. Wrapping this
+     * method in a transaction would hold a DB connection checked out from
+     * the pool for that entire duration — fine at low volume, a real
+     * connection-pool exhaustion risk under concurrent unlock attempts. The
+     * single {@code save()} below is already transactional on its own via
+     * Spring Data JPA's per-repository-method transaction, so no explicit
+     * transaction boundary is needed here at all.
+     */
     public PaymentTransaction initiateLeadUnlockPayment(UUID leadId, String phone, BigDecimal amount) {
         var stkResult = darajaClient.initiateStkPush(phone, amount, "EVENTIQ-LEAD-" + leadId, "Eventiq lead unlock");
 
@@ -52,7 +61,7 @@ public class PaymentService {
         return paymentTransactionRepository.save(transaction);
     }
 
-    @Transactional
+    /** See {@link #initiateLeadUnlockPayment}'s Javadoc — same reasoning, no transaction boundary here. */
     public PaymentTransaction initiateWithdrawalPayout(WithdrawalRequest withdrawal, String phone) {
         var b2cResult = darajaClient.initiateB2c(
                 phone, withdrawal.getAmount(), "Eventiq withdrawal payout", "Withdrawal " + withdrawal.getId());
