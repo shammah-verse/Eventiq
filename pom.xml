@@ -114,6 +114,13 @@
             <version>${logstash-logback-encoder.version}</version>
         </dependency>
 
+        <!-- Object storage: Cloudflare R2 via the S3-compatible AWS SDK -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.28.11</version>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

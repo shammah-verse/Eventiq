@@ -80,6 +80,13 @@ app:
   seed:
     admin-email: ${ADMIN_EMAIL:}
     admin-password: ${ADMIN_PASSWORD:}
+  r2:
+    account-id: ${R2_ACCOUNT_ID:}
+    access-key-id: ${R2_ACCESS_KEY_ID:}
+    secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+    bucket-name: ${R2_BUCKET_NAME:}
+    public-base-url: ${R2_PUBLIC_BASE_URL:}
+    upload-url-ttl-minutes: ${R2_UPLOAD_URL_TTL_MINUTES:10}
 
 logging:
   level:
