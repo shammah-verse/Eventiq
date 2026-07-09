@@ -43,6 +43,9 @@ public class WithdrawalRequest {
     @Column(name = "amount", nullable = false, precision = 14, scale = 2)
     private BigDecimal amount;
 
+    @Column(name = "phone_number", nullable = false, length = 32)
+    private String phoneNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 24)
     private WithdrawalStatus status = WithdrawalStatus.PENDING;

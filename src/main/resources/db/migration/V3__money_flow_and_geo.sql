@@ -104,6 +104,7 @@ CREATE TABLE withdrawal_requests (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     wallet_id               UUID NOT NULL REFERENCES wallets (id) ON DELETE CASCADE,
     amount                  NUMERIC(14, 2) NOT NULL,
+    phone_number            VARCHAR(32) NOT NULL,
     status                  VARCHAR(24) NOT NULL DEFAULT 'PENDING',
     method                  VARCHAR(16) NOT NULL DEFAULT 'MPESA',
     requested_at            TIMESTAMPTZ NOT NULL DEFAULT now(),

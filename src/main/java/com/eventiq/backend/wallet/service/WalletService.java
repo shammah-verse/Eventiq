@@ -174,9 +174,12 @@ public class WalletService {
      * + triggers the Daraja B2C transfer together).
      */
     @Transactional
-    public WithdrawalRequest requestWithdrawal(UUID userId, BigDecimal amount) {
+    public WithdrawalRequest requestWithdrawal(UUID userId, BigDecimal amount, String phoneNumber) {
         if (amount == null || amount.signum() <= 0) {
             throw new BadRequestException("INVALID_AMOUNT", "Amount must be greater than zero");
+        }
+        if (phoneNumber == null || phoneNumber.isBlank()) {
+            throw new BadRequestException("INVALID_PHONE", "A phone number is required for M-Pesa payout");
         }
         Wallet wallet = walletRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> getOrCreateForUser(userId));
@@ -188,6 +191,7 @@ public class WalletService {
         WithdrawalRequest request = new WithdrawalRequest();
         request.setWallet(wallet);
         request.setAmount(amount);
+        request.setPhoneNumber(phoneNumber);
         request.setStatus(WithdrawalStatus.PENDING);
         return withdrawalRequestRepository.save(request);
     }
@@ -259,6 +263,17 @@ public class WalletService {
         request.setStatus(WithdrawalStatus.FAILED);
         request.setFailureReason(reason);
         return withdrawalRequestRepository.save(request);
+    }
+
+    /** Used by payment/ to fetch an approved withdrawal before triggering the B2C transfer. */
+    @Transactional(readOnly = true)
+    public WithdrawalRequest getApprovedForProcessing(UUID withdrawalRequestId) {
+        WithdrawalRequest request = getById(withdrawalRequestId);
+        if (request.getStatus() != WithdrawalStatus.APPROVED) {
+            throw new ConflictException("WITHDRAWAL_NOT_APPROVED",
+                    "This withdrawal request is " + request.getStatus() + ", not APPROVED");
+        }
+        return request;
     }
 
     private WithdrawalRequest getPendingOrThrow(UUID withdrawalRequestId) {

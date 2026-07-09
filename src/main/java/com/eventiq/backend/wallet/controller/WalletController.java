@@ -58,7 +58,7 @@ public class WalletController {
     @Operation(summary = "Request a withdrawal of available wallet balance")
     public ResponseEntity<WithdrawalResponse> requestWithdrawal(
             @Valid @RequestBody WithdrawalRequestCreateRequest request, Authentication authentication) {
-        var withdrawal = walletService.requestWithdrawal(userId(authentication), request.amount());
+        var withdrawal = walletService.requestWithdrawal(userId(authentication), request.amount(), request.phoneNumber());
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(withdrawal));
     }
 
