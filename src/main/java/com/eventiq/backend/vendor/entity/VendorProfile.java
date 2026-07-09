@@ -55,6 +55,22 @@ public class VendorProfile extends BaseAuditableEntity {
     @Column(name = "county")
     private String county;
 
+    /**
+     * Precise coordinates for radius-based matching (matching/, Phase 3).
+     * Nullable — a vendor with only a county set can still operate, just
+     * without appearing in distance-ranked results. The database derives a
+     * {@code geog geography(Point,4326)} column from these two via a
+     * PostgreSQL GENERATED ALWAYS AS ... STORED expression (see V3
+     * migration); that column is intentionally not mapped here at all —
+     * every spatial query reads it through native SQL in matching/, so
+     * Hibernate never needs to understand PostGIS geometry types.
+     */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @Column(name = "service_area_radius_km")
     private Integer serviceAreaRadiusKm;
 

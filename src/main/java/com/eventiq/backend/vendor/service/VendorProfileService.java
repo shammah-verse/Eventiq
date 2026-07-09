@@ -139,6 +139,8 @@ public class VendorProfileService {
                 .toArray(new String[0]));
         profile.setBio(request.bio());
         profile.setCounty(request.county());
+        profile.setLatitude(request.latitude());
+        profile.setLongitude(request.longitude());
         profile.setServiceAreaRadiusKm(request.serviceAreaRadiusKm());
     }
 }

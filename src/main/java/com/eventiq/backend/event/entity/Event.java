@@ -58,6 +58,13 @@ public class Event extends BaseAuditableEntity {
     @Column(name = "county", nullable = false, length = 128)
     private String county;
 
+    /** See VendorProfile's latitude/longitude Javadoc — same pattern here. */
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @Column(name = "budget_min", precision = 12, scale = 2)
     private BigDecimal budgetMin;
 

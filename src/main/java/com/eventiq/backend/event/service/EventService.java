@@ -59,6 +59,8 @@ public class EventService {
         event.setHostPhone(request.hostPhone());
         event.setHostEmail(request.hostEmail());
         event.setCounty(request.county());
+        event.setLatitude(request.latitude());
+        event.setLongitude(request.longitude());
         event.setBudgetMin(request.budgetMin());
         event.setBudgetMax(request.budgetMax());
         event.setEventDate(request.eventDate());

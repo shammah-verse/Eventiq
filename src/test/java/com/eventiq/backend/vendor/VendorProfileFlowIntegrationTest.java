@@ -72,7 +72,7 @@ class VendorProfileFlowIntegrationTest extends AbstractIntegrationTest {
 
         var referralRequest = new com.eventiq.backend.event.dto.EventCreateRequest(
                 weddingType.id(), "Jane Host", "+254700000000", "jane@example.com",
-                "Nairobi", null, null, java.time.LocalDate.now().plusMonths(2),
+                "Nairobi", null, null, null, null, java.time.LocalDate.now().plusMonths(2),
                 Set.of("Catering", "Photography"), "Outdoor venue preferred");
 
         ResponseEntity<com.eventiq.backend.event.dto.EventResponse> submitResponse = restTemplate.exchange(
