@@ -5,11 +5,12 @@ Boot 3 / Java 21, secured with JWT + permission-based RBAC, backed by
 PostgreSQL (PostGIS) and Redis, exposed as a versioned REST API
 (`/api/v1/...`) for the Eventiq React frontend.
 
-This README covers **Phase 1: Foundation** — `config/`, `common/`, `auth/`,
-`user/`, `rbac/`, CORS, the health endpoint, and local dev infra. Later
-phases (vendor/event core, the lead/wallet money loop, trust & engagement,
-platform ops) are built incrementally on top of this — see the build spec
-for the full phase breakdown.
+This README covers **Phase 1 (Foundation)** and **Phase 2 (Vendor & Event
+Core)** — `config/`, `common/`, `auth/`, `user/`, `rbac/`, `vendor/`,
+`availability/`, `event/`, `referral/`, `media/`, `search/`. Later phases
+(the lead/wallet money loop, trust & engagement, platform ops) are built
+incrementally on top of this — see the build spec for the full phase
+breakdown.
 
 ## Stack
 
@@ -98,19 +99,73 @@ mvn test
 
 ```
 com.eventiq.backend
- ├── config/    # Security, CORS, JWT/rate-limit properties, OpenAPI, request correlation
- ├── common/    # Shared exceptions, base entity, error response shape, cursor pagination
- ├── auth/      # Registration, login, JWT issuance/refresh/rotation, logout
- ├── user/      # User entity, profile endpoint
- ├── rbac/      # Role & Permission entities
- └── health/    # Unauthenticated connectivity check
+ ├── config/        # Security, CORS, JWT/rate-limit properties, OpenAPI, request correlation, R2, cache
+ ├── common/        # Shared exceptions, base entity, error response shape, cursor pagination
+ ├── auth/          # Registration, login, JWT issuance/refresh/rotation, logout
+ ├── user/          # User entity, profile endpoint
+ ├── rbac/          # Role & Permission entities
+ ├── vendor/        # Vendor profile, package offerings, verification, search query logic
+ ├── availability/  # Vendor working hours and blocked-date calendar
+ ├── event/         # Event type catalog, event lead entity, contact masking
+ ├── referral/      # Referrer-facing submission and tracking (thin layer over event/)
+ ├── media/         # Presigned R2 upload URLs and confirmation
+ ├── search/        # Vendor search (category/county/rating), result caching
+ └── health/        # Unauthenticated connectivity check
 ```
 
-Each later-phase module (`vendor/`, `event/`, `lead/`, `wallet/`, ...) will
-follow the same internal layering: `controller/ → service/ → repository/ →
+Each later-phase module (`lead/`, `wallet/`, `payment/`, ...) will follow
+the same internal layering: `controller/ → service/ → repository/ →
 dto/ → mapper/ → entity/ → exception/`, and — per the architecture rule — no
 module reaches into another module's repository directly, only its public
-service interface.
+service interface. `referral/` and `search/` are the clearest examples of
+this in the current codebase: neither has its own repository, and each
+calls into `event/`'s or `vendor/`'s public service methods instead.
+
+### Try the Phase 2 flow
+
+```bash
+# Register a vendor account, then create a profile (starts PENDING verification)
+curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"vendor@example.com","password":"correct-horse-battery-staple","requestedRoles":["VENDOR"]}'
+
+curl -X POST http://localhost:8080/api/v1/vendors/me \
+  -H "Authorization: Bearer <vendor accessToken>" -H "Content-Type: application/json" \
+  -d '{"businessName":"Acme Catering","categories":["CATERING"],"county":"Nairobi"}'
+
+# Browse event types and search verified vendors — no auth required
+curl http://localhost:8080/api/v1/event-types
+curl "http://localhost:8080/api/v1/search/vendors?category=CATERING&county=Nairobi"
+
+# Register a referrer account and submit a lead
+curl -X POST http://localhost:8080/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"referrer@example.com","password":"correct-horse-battery-staple","requestedRoles":["REFERRER"]}'
+
+curl -X POST http://localhost:8080/api/v1/referrals \
+  -H "Authorization: Bearer <referrer accessToken>" -H "Content-Type: application/json" \
+  -d '{"eventTypeId":"<id from /api/v1/event-types>","hostName":"Jane Host","hostPhone":"+254700000000","county":"Nairobi","eventDate":"2026-12-01","servicesNeeded":["Catering"]}'
+```
+
+### Phase 2 scoping notes
+
+- **No geo/PostGIS yet.** `search/` filters on category, county (exact
+  text match), and minimum rating only. Distance-based matching arrives in
+  Phase 3 with the `matching/` module, per the build spec's phase
+  breakdown — `vendor_profiles.county` is a plain text column today, not a
+  geography column.
+- **A brand-new vendor profile is never publicly searchable.** It starts
+  `PENDING` and only appears in `/api/v1/search/vendors` once an admin (or
+  anyone holding the `VENDOR_APPROVE` permission) sets it to `VERIFIED` via
+  `PATCH /api/v1/vendors/{id}/verification`. There's no admin UI for this
+  yet — Phase 5's `admin/` module is where that surface gets built; for now
+  it's callable directly with the right permission.
+- **Media uploads are optional infrastructure.** The app boots fine with no
+  R2 credentials configured; `/api/v1/media/**` endpoints return a clear
+  `400 MEDIA_STORAGE_NOT_CONFIGURED` instead of failing startup (see
+  `R2Properties` and `.env.example`).
+- **VendorService / VendorPackage merged into one entity** (`VendorPackage`)
+  — see that class's Javadoc for the reasoning.
 
 ## Security notes for whoever deploys this
 
