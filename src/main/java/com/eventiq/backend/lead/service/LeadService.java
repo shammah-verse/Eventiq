@@ -96,6 +96,43 @@ public class LeadService {
     }
 
     /**
+     * The Section 6 contact-masking decision point: returns the full,
+     * unmasked Event only to the referrer who submitted it or the vendor
+     * who actually unlocked this specific lead (status must be UNLOCKED
+     * and the requester's VendorProfile must match lockedVendorId — a
+     * vendor who merely attempted and lost the unlock race, or who unlocked
+     * a *different* lead, gets masked). Everyone else gets the
+     * contact-masked view. This is the one place in the codebase that
+     * decides "does this caller get to see the host's phone number", so
+     * every future surface that shows event details for a lead (matching/'s
+     * browse view, a future vendor dashboard) should route through this
+     * rather than re-deriving the same authorization logic independently.
+     */
+    @Transactional(readOnly = true)
+    public EventContactVisibility resolveContactVisibility(UUID leadId, UUID requesterId) {
+        Lead lead = getById(leadId);
+        Event event = lead.getEvent();
+
+        if (event.getReferrer().getId().equals(requesterId)) {
+            return new EventContactVisibility(event, true);
+        }
+
+        if (lead.getStatus() == LeadStatus.UNLOCKED && lead.getLockedVendorId() != null) {
+            boolean requesterIsWinningVendor = vendorProfileService.findOwnedProfileId(requesterId)
+                    .map(vendorProfileId -> vendorProfileId.equals(lead.getLockedVendorId()))
+                    .orElse(false);
+            if (requesterIsWinningVendor) {
+                return new EventContactVisibility(event, true);
+            }
+        }
+
+        return new EventContactVisibility(event, false);
+    }
+
+    public record EventContactVisibility(Event event, boolean contactVisible) {
+    }
+
+    /**
      * Vendor-initiated unlock attempt. This is the method Section 5.1
      * describes: locks the lead exclusively (via LeadLockService, its own
      * short transaction — see that class's Javadoc for why this method

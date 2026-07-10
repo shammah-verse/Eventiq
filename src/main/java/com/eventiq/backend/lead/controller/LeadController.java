@@ -1,5 +1,7 @@
 package com.eventiq.backend.lead.controller;
 
+import com.eventiq.backend.event.dto.EventResponse;
+import com.eventiq.backend.event.mapper.EventMapper;
 import com.eventiq.backend.lead.dto.DisputeDecisionRequest;
 import com.eventiq.backend.lead.dto.DisputeResponse;
 import com.eventiq.backend.lead.dto.DisputeSubmitRequest;
@@ -33,11 +35,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class LeadController {
 
     private final LeadService leadService;
+    private final EventMapper eventMapper;
 
     @GetMapping("/api/v1/leads/{leadId}")
     @Operation(summary = "Get a lead's current status")
     public ResponseEntity<LeadResponse> getById(@PathVariable UUID leadId) {
         return ResponseEntity.ok(toResponse(leadService.getById(leadId)));
+    }
+
+    @GetMapping("/api/v1/leads/{leadId}/event")
+    @Operation(summary = "Get the event behind a lead — contact details are only revealed to the referrer or the winning vendor")
+    public ResponseEntity<EventResponse> getEventForLead(@PathVariable UUID leadId, Authentication authentication) {
+        var visibility = leadService.resolveContactVisibility(leadId, userId(authentication));
+        var response = visibility.contactVisible()
+                ? eventMapper.toResponse(visibility.event())
+                : eventMapper.toMaskedResponse(visibility.event());
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/api/v1/leads/{leadId}/unlock")
