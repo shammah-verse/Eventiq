@@ -5,6 +5,7 @@ import com.eventiq.backend.event.dto.EventCreateRequest;
 import com.eventiq.backend.event.dto.EventResponse;
 import com.eventiq.backend.event.mapper.EventMapper;
 import com.eventiq.backend.event.service.EventService;
+import com.eventiq.backend.referral.service.ReferralSubmissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -39,12 +40,13 @@ public class ReferralController {
 
     private final EventService eventService;
     private final EventMapper eventMapper;
+    private final ReferralSubmissionService referralSubmissionService;
 
     @PostMapping
     @Operation(summary = "Submit a new event lead as a referrer")
     public ResponseEntity<EventResponse> submit(
             @Valid @RequestBody EventCreateRequest request, Authentication authentication) {
-        var event = eventService.createEvent(userId(authentication), request);
+        var event = referralSubmissionService.submit(userId(authentication), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(eventMapper.toResponse(event));
     }
 
