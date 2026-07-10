@@ -10,8 +10,6 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -66,8 +64,17 @@ public class PaymentTransaction {
     @Column(name = "daraja_receipt_number", length = 64)
     private String darajaReceiptNumber;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "raw_callback", columnDefinition = "jsonb")
+    /**
+     * The full raw callback payload, stored verbatim as text for audit
+     * purposes. Deliberately NOT mapped with Hibernate's
+     * {@code @JdbcTypeCode(SqlTypes.JSON)} — that mapping is meant for
+     * serializing a POJO/Map to JSON, and applying it to a field that's
+     * already a JSON-formatted String risks double-encoding it (wrapping
+     * the JSON in an extra layer of string-escaping). This column is never
+     * queried with JSON operators, only read back as-is for debugging, so
+     * plain text is both simpler and safer here.
+     */
+    @Column(name = "raw_callback", columnDefinition = "text")
     private String rawCallback;
 
     @Column(name = "created_at", nullable = false, updatable = false)

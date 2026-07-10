@@ -134,7 +134,7 @@ CREATE TABLE payment_transactions (
     phone_number             VARCHAR(32) NOT NULL,
     status                   VARCHAR(24) NOT NULL DEFAULT 'PENDING',
     daraja_receipt_number   VARCHAR(64),
-    raw_callback             JSONB,
+    raw_callback             TEXT,
     created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
 
