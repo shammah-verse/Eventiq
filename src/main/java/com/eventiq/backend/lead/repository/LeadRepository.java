@@ -1,7 +1,6 @@
 package com.eventiq.backend.lead.repository;
 
 import com.eventiq.backend.lead.entity.Lead;
-import com.eventiq.backend.lead.entity.LeadStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -30,4 +29,29 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
     /** Used by the reaper job — a plain (non-locking) scan is fine here since each stuck row is then locked individually before being reverted. */
     @Query("SELECT l.id FROM Lead l WHERE l.status = 'PENDING_PAYMENT' AND l.paymentLockExpiresAt < :now")
     List<UUID> findExpiredPendingPaymentLeadIds(@Param("now") Instant now);
+
+    /**
+     * Native query for matching/: OPEN leads whose event has a geo point
+     * within radiusMeters of the given point, nearest first. Lives here
+     * (not in matching/) because it's fundamentally a Lead⋈Event query and
+     * lead/ already owns both the Lead repository and the join logic for
+     * "which leads are actually open" — matching/ calls this via
+     * LeadService rather than writing its own SQL against tables it
+     * doesn't own, per Section 2's module boundary rule. Returns raw rows
+     * (lead id, distance in meters); callers hydrate only the page they'll
+     * actually display.
+     */
+    @Query(value = """
+            SELECT l.id AS lead_id, ST_Distance(ev.geog, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) AS distance_meters
+            FROM leads l
+            JOIN events ev ON ev.id = l.event_id
+            WHERE l.status = 'OPEN'
+              AND ev.geog IS NOT NULL
+              AND ST_DWithin(ev.geog, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
+            ORDER BY distance_meters ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<Object[]> findOpenLeadsNear(
+            @Param("lat") double latitude, @Param("lng") double longitude,
+            @Param("radiusMeters") double radiusMeters, @Param("limit") int limit);
 }

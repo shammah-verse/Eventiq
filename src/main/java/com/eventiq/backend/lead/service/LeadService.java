@@ -133,6 +133,21 @@ public class LeadService {
     }
 
     /**
+     * Public entry point for matching/: OPEN leads near a point, nearest
+     * first. Returns (leadId, distanceMeters) pairs only — matching/
+     * decides what to hydrate and how to mask it for display.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<NearbyLead> findOpenLeadsNear(double latitude, double longitude, double radiusMeters, int limit) {
+        return leadRepository.findOpenLeadsNear(latitude, longitude, radiusMeters, limit).stream()
+                .map(row -> new NearbyLead((UUID) row[0], ((Number) row[1]).doubleValue()))
+                .toList();
+    }
+
+    public record NearbyLead(UUID leadId, double distanceMeters) {
+    }
+
+    /**
      * Vendor-initiated unlock attempt. This is the method Section 5.1
      * describes: locks the lead exclusively (via LeadLockService, its own
      * short transaction — see that class's Javadoc for why this method
