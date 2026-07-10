@@ -32,7 +32,7 @@ class VendorProfileFlowIntegrationTest extends AbstractIntegrationTest {
         TokenResponse referrerTokens = registerAs("referrer3@example.com", RoleName.REFERRER);
 
         VendorProfileRequest profileRequest = new VendorProfileRequest(
-                "Acme Catering", Set.of(VendorCategory.CATERING), "We cater everything", "Nairobi", 50);
+                "Acme Catering", Set.of(VendorCategory.CATERING), "We cater everything", "Nairobi", null, null, 50);
 
         ResponseEntity<VendorProfileResponse> createResponse = restTemplate.exchange(
                 "/api/v1/vendors/me", HttpMethod.POST,
