@@ -78,6 +78,19 @@ public class EventService {
                 .orElseThrow(() -> ResourceNotFoundException.of("Event", eventId));
     }
 
+    /**
+     * Plain lookup with no ownership check — for internal system use only
+     * (e.g. lead/ opening a Lead for an Event that referral/ already
+     * verified the caller owns at creation time). Controllers must never
+     * call this directly for a user-facing "get my event" request; use
+     * {@link #getOwnedByReferrer} for that.
+     */
+    @Transactional(readOnly = true)
+    public Event getById(UUID eventId) {
+        return eventRepository.findById(eventId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Event", eventId));
+    }
+
     @Transactional(readOnly = true)
     public CursorPage<Event> listForReferrer(UUID referrerId, String cursor, Integer limit) {
         int pageSize = normalizePageSize(limit);
