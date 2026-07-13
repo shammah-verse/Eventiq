@@ -44,6 +44,7 @@ public class SecurityConfig {
             "/api/v1/search/**",
             "/api/v1/event-types",
             "/api/v1/event-types/**",
+            "/api/v1/payments/mpesa/**",
             "/swagger-ui.html",
             "/swagger-ui/**",
             "/api-docs/**",

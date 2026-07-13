@@ -32,7 +32,7 @@ class VendorProfileFlowIntegrationTest extends AbstractIntegrationTest {
         TokenResponse referrerTokens = registerAs("referrer3@example.com", RoleName.REFERRER);
 
         VendorProfileRequest profileRequest = new VendorProfileRequest(
-                "Acme Catering", Set.of(VendorCategory.CATERING), "We cater everything", "Nairobi", 50);
+                "Acme Catering", Set.of(VendorCategory.CATERING), "We cater everything", "Nairobi", null, null, 50);
 
         ResponseEntity<VendorProfileResponse> createResponse = restTemplate.exchange(
                 "/api/v1/vendors/me", HttpMethod.POST,
@@ -72,7 +72,7 @@ class VendorProfileFlowIntegrationTest extends AbstractIntegrationTest {
 
         var referralRequest = new com.eventiq.backend.event.dto.EventCreateRequest(
                 weddingType.id(), "Jane Host", "+254700000000", "jane@example.com",
-                "Nairobi", null, null, java.time.LocalDate.now().plusMonths(2),
+                "Nairobi", null, null, null, null, java.time.LocalDate.now().plusMonths(2),
                 Set.of("Catering", "Photography"), "Outdoor venue preferred");
 
         ResponseEntity<com.eventiq.backend.event.dto.EventResponse> submitResponse = restTemplate.exchange(

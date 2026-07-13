@@ -12,6 +12,8 @@ public record VendorProfileResponse(
         Set<String> categories,
         String bio,
         String county,
+        Double latitude,
+        Double longitude,
         Integer serviceAreaRadiusKm,
         String verificationStatus,
         BigDecimal ratingAvg,

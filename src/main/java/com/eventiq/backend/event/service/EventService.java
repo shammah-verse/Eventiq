@@ -59,6 +59,8 @@ public class EventService {
         event.setHostPhone(request.hostPhone());
         event.setHostEmail(request.hostEmail());
         event.setCounty(request.county());
+        event.setLatitude(request.latitude());
+        event.setLongitude(request.longitude());
         event.setBudgetMin(request.budgetMin());
         event.setBudgetMax(request.budgetMax());
         event.setEventDate(request.eventDate());
@@ -73,6 +75,19 @@ public class EventService {
     @Transactional(readOnly = true)
     public Event getOwnedByReferrer(UUID eventId, UUID referrerId) {
         return eventRepository.findByIdAndReferrerId(eventId, referrerId)
+                .orElseThrow(() -> ResourceNotFoundException.of("Event", eventId));
+    }
+
+    /**
+     * Plain lookup with no ownership check — for internal system use only
+     * (e.g. lead/ opening a Lead for an Event that referral/ already
+     * verified the caller owns at creation time). Controllers must never
+     * call this directly for a user-facing "get my event" request; use
+     * {@link #getOwnedByReferrer} for that.
+     */
+    @Transactional(readOnly = true)
+    public Event getById(UUID eventId) {
+        return eventRepository.findById(eventId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Event", eventId));
     }
 

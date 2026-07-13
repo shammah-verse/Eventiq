@@ -87,6 +87,19 @@ app:
     bucket-name: ${R2_BUCKET_NAME:}
     public-base-url: ${R2_PUBLIC_BASE_URL:}
     upload-url-ttl-minutes: ${R2_UPLOAD_URL_TTL_MINUTES:10}
+  daraja:
+    environment: ${DARAJA_ENVIRONMENT:sandbox}
+    consumer-key: ${DARAJA_CONSUMER_KEY:}
+    consumer-secret: ${DARAJA_CONSUMER_SECRET:}
+    shortcode: ${DARAJA_SHORTCODE:}
+    passkey: ${DARAJA_PASSKEY:}
+    callback-base-url: ${DARAJA_CALLBACK_BASE_URL:}
+    b2c-initiator-name: ${DARAJA_B2C_INITIATOR_NAME:}
+    b2c-security-credential: ${DARAJA_B2C_SECURITY_CREDENTIAL:}
+  lead:
+    payment-lock-ttl-minutes: ${LEAD_PAYMENT_LOCK_TTL_MINUTES:10}
+    dispute-claim-window-hours: ${LEAD_DISPUTE_CLAIM_WINDOW_HOURS:72}
+    max-free-refunds-per-30-days: ${LEAD_MAX_FREE_REFUNDS_PER_30_DAYS:3}
 
 logging:
   level:

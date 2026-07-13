@@ -72,6 +72,18 @@ public class VendorProfileService {
                 .orElseThrow(() -> new ResourceNotFoundException("No vendor profile exists for this account"));
     }
 
+    /**
+     * Non-throwing variant for authorization checks where "this user has no
+     * vendor profile at all" is an expected, normal outcome (e.g. a
+     * referrer checking whether they're also the vendor who unlocked a
+     * lead) rather than an error condition — using exceptions for that kind
+     * of routine control flow is the wrong tool.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<UUID> findOwnedProfileId(UUID userId) {
+        return vendorProfileRepository.findByUserId(userId).map(VendorProfile::getId);
+    }
+
     @Transactional(readOnly = true)
     public VendorProfile getById(UUID vendorProfileId) {
         return vendorProfileRepository.findById(vendorProfileId)
@@ -139,6 +151,8 @@ public class VendorProfileService {
                 .toArray(new String[0]));
         profile.setBio(request.bio());
         profile.setCounty(request.county());
+        profile.setLatitude(request.latitude());
+        profile.setLongitude(request.longitude());
         profile.setServiceAreaRadiusKm(request.serviceAreaRadiusKm());
     }
 }
