@@ -148,6 +148,45 @@ public class LeadService {
     }
 
     /**
+     * Public entry point for review/: the two real User ids behind a
+     * completed LeadUnlock (the referrer who submitted the event, and the
+     * vendor who unlocked it). Used to validate that a "verified" review
+     * (one anchored to a leadUnlockId) is actually between the two real
+     * participants of that transaction, not an arbitrary pairing.
+     *
+     * Scoping note: the spec's Section 4 review contexts include
+     * HOST_TO_VENDOR and VENDOR_TO_HOST, but the Host in this schema has no
+     * user account at all (Event stores plain hostName/hostPhone/hostEmail
+     * fields, not a FK to users) — there is no real "host" User id to be
+     * either side of a review. In this implementation, HOST_TO_VENDOR
+     * reviews are submitted by the referrer as the host's proxy (the
+     * referrer is the one with both a real account and a direct
+     * relationship to the host), and this method only ever validates the
+     * generic "reviewer and reviewee are the two real participants of this
+     * transaction" invariant — it does not attempt to enforce which
+     * specific direction a given context label implies, since the schema
+     * can't fully represent that distinction without a host account
+     * concept this phase doesn't introduce.
+     */
+    @Transactional(readOnly = true)
+    public UnlockParticipants getUnlockParticipants(UUID leadUnlockId) {
+        LeadUnlock unlock = leadUnlockRepository.findById(leadUnlockId)
+                .orElseThrow(() -> ResourceNotFoundException.of("LeadUnlock", leadUnlockId));
+        Lead lead = getById(unlock.getLeadId());
+        return new UnlockParticipants(lead.getEvent().getReferrer().getId(), unlock.getVendor().getUser().getId());
+    }
+
+    public record UnlockParticipants(UUID referrerUserId, UUID vendorUserId) {
+        public boolean includes(UUID userId) {
+            return referrerUserId.equals(userId) || vendorUserId.equals(userId);
+        }
+
+        public UUID otherParty(UUID userId) {
+            return referrerUserId.equals(userId) ? vendorUserId : referrerUserId;
+        }
+    }
+
+    /**
      * Vendor-initiated unlock attempt. This is the method Section 5.1
      * describes: locks the lead exclusively (via LeadLockService, its own
      * short transaction — see that class's Javadoc for why this method

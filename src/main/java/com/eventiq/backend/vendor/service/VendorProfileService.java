@@ -143,6 +143,31 @@ public class VendorProfileService {
         return new CursorPage<>(page, nextCursor, hasMore);
     }
 
+    /**
+     * Incrementally updates the running rating average, called by review/
+     * whenever a review lands with a vendor as the reviewee. Uses a
+     * pessimistic lock on the vendor row (same pattern as WalletService's
+     * balance mutations) so two reviews submitted at the same instant can't
+     * race and silently drop one from the average.
+     */
+    @Transactional
+    public void recordRating(UUID vendorProfileId, int newRating) {
+        VendorProfile profile = vendorProfileRepository.findByIdForUpdate(vendorProfileId)
+                .orElseThrow(() -> ResourceNotFoundException.of("VendorProfile", vendorProfileId));
+
+        int previousCount = profile.getRatingCount();
+        java.math.BigDecimal previousAvg = profile.getRatingAvg() != null ? profile.getRatingAvg() : java.math.BigDecimal.ZERO;
+
+        java.math.BigDecimal newTotal = previousAvg.multiply(java.math.BigDecimal.valueOf(previousCount))
+                .add(java.math.BigDecimal.valueOf(newRating));
+        int newCount = previousCount + 1;
+        java.math.BigDecimal newAvg = newTotal.divide(java.math.BigDecimal.valueOf(newCount), 2, java.math.RoundingMode.HALF_UP);
+
+        profile.setRatingAvg(newAvg);
+        profile.setRatingCount(newCount);
+        vendorProfileRepository.save(profile);
+    }
+
     private void applyRequest(VendorProfile profile, VendorProfileRequest request) {
         profile.setBusinessName(request.businessName());
         profile.setCategories(request.categories().stream()
