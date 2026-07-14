@@ -79,7 +79,13 @@ public class BookingService {
         return bookingRepository.findById(bookingId).orElseThrow(() -> ResourceNotFoundException.of("Booking", bookingId));
     }
 
-    private Booking getOwnedBooking(UUID requesterId, UUID bookingId) {
+    /**
+     * Public so other modules layering onto a Booking (e.g. transport/'s
+     * trip-detail attachment) can reuse the same ownership check instead of
+     * re-deriving "who is allowed to touch this booking" independently.
+     */
+    @Transactional(readOnly = true)
+    public Booking getOwnedBooking(UUID requesterId, UUID bookingId) {
         Booking booking = getById(bookingId);
         var participants = leadService.getUnlockParticipants(booking.getLeadUnlockId());
         if (!participants.includes(requesterId)) {
