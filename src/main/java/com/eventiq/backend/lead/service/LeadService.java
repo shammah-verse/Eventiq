@@ -63,6 +63,7 @@ public class LeadService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final WalletService walletService;
     private final UserService userService;
+    private final com.eventiq.backend.notification.service.NotificationService notificationService;
 
     /**
      * Opens a Lead for a newly submitted Event, snapshotting whichever
@@ -281,8 +282,17 @@ public class LeadService {
         log.info("Lead {} unlocked by vendor {} for {} (referrer credited {})",
                 lead.getId(), vendor.getId(), event.amount(), lead.getCommissionRule().getReferrerShare());
 
-        // Notification dispatch ("your lead was unlocked, wallet credited" /
-        // "contact details unlocked") is notification/'s job — Phase 4.
+        notificationService.notify(
+                lead.getEvent().getReferrer().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.LEAD_UNLOCKED_WALLET_CREDITED,
+                "Your lead was unlocked",
+                "A vendor unlocked your lead and your wallet has been credited " + lead.getCommissionRule().getReferrerShare() + ".");
+
+        notificationService.notify(
+                vendor.getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.CONTACT_DETAILS_UNLOCKED,
+                "Contact details unlocked",
+                "You can now view the host's contact details for this lead.");
     }
 
     /** Payment failed or was cancelled — release the lock immediately rather than waiting for the reaper. */
@@ -393,6 +403,13 @@ public class LeadService {
 
         log.info("Dispute {} approved by admin {} — refunded {} to vendor {}",
                 disputeId, adminUserId, unlock.getPaidAmount(), unlock.getVendor().getId());
+
+        notificationService.notify(
+                unlock.getVendor().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.DISPUTE_APPROVED,
+                "Your refund was approved",
+                "Your dispute was approved and " + unlock.getPaidAmount() + " has been credited back to your wallet.");
+
         return saved;
     }
 
@@ -403,7 +420,15 @@ public class LeadService {
         dispute.setResolvedBy(userService.getById(adminUserId));
         dispute.setResolvedAt(Instant.now());
         dispute.setResolutionNote(resolutionNote);
-        return leadDisputeRepository.save(dispute);
+        LeadDispute saved = leadDisputeRepository.save(dispute);
+
+        notificationService.notify(
+                dispute.getVendor().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.DISPUTE_REJECTED,
+                "Your dispute was rejected",
+                resolutionNote != null ? resolutionNote : "Your dispute was reviewed and rejected.");
+
+        return saved;
     }
 
     private LeadDispute getPendingDisputeOrThrow(UUID disputeId) {

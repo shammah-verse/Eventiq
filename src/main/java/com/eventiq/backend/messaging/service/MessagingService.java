@@ -40,6 +40,7 @@ public class MessagingService {
     private final MessageRepository messageRepository;
     private final LeadService leadService;
     private final UserService userService;
+    private final com.eventiq.backend.notification.service.NotificationService notificationService;
 
     @Transactional
     public Conversation startOrGetConversation(UUID leadId, UUID vendorUserId) {
@@ -79,7 +80,18 @@ public class MessagingService {
         message.setSender(userService.getById(senderId));
         message.setContent(content);
 
-        return messageRepository.save(message);
+        Message saved = messageRepository.save(message);
+
+        UUID recipientId = conversation.getReferrer().getId().equals(senderId)
+                ? conversation.getVendorUser().getId()
+                : conversation.getReferrer().getId();
+        notificationService.notify(
+                recipientId,
+                com.eventiq.backend.notification.entity.NotificationType.NEW_MESSAGE,
+                "New message",
+                "You have a new message about a lead.");
+
+        return saved;
     }
 
     @Transactional(readOnly = true)
