@@ -64,6 +64,7 @@ public class LeadService {
     private final WalletService walletService;
     private final UserService userService;
     private final com.eventiq.backend.notification.service.NotificationService notificationService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Opens a Lead for a newly submitted Event, snapshotting whichever
@@ -264,7 +265,10 @@ public class LeadService {
         unlock.setVendor(vendor);
         unlock.setPaymentTransaction(paymentTransaction);
         unlock.setPaidAmount(event.amount());
-        leadUnlockRepository.save(unlock);
+        LeadUnlock savedUnlock = leadUnlockRepository.save(unlock);
+
+        eventPublisher.publishEvent(new LeadUnlockedEvent(
+                savedUnlock.getId(), vendor.getUser().getId(), lead.getEvent().getReferrer().getId()));
 
         walletService.credit(
                 lead.getEvent().getReferrer().getId(),
