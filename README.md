@@ -6,12 +6,13 @@ PostgreSQL (PostGIS) and Redis, exposed as a versioned REST API
 (`/api/v1/...`) for the Eventiq React frontend.
 
 This README covers **Phase 1 (Foundation)**, **Phase 2 (Vendor & Event
-Core)**, and **Phase 3 (Money Flow)** — the full backend through
-`config/`, `common/`, `auth/`, `user/`, `rbac/`, `vendor/`, `availability/`,
-`event/`, `referral/`, `media/`, `search/`, `commission/`, `wallet/`,
-`payment/`, `lead/`, `matching/`. Later phases (trust & engagement,
-platform ops) are built incrementally on top of this — see the build spec
-for the full phase breakdown.
+Core)**, **Phase 3 (Money Flow)**, and **Phase 4 (Trust & Engagement)** —
+the full backend through `config/`, `common/`, `auth/`, `user/`, `rbac/`,
+`vendor/`, `availability/`, `event/`, `referral/`, `media/`, `search/`,
+`commission/`, `wallet/`, `payment/`, `lead/`, `matching/`, `review/`,
+`messaging/`, `notification/`, `booking/`, `transport/`. Phase 5 (`admin/`,
+`fraud/`, `analytics/`, `audit/`, `subscription/`) is the only phase left —
+see the build spec for the full breakdown.
 
 ## Stack
 
@@ -116,8 +117,76 @@ com.eventiq.backend
  ├── payment/       # Daraja STK Push / B2C integration, idempotent callback handling
  ├── lead/          # Exclusive lead-unlock state machine, disputes/refunds
  ├── matching/      # PostGIS-backed distance-ranked lead browsing for vendors
+ ├── review/        # Ratings between transaction participants, moderation
+ ├── messaging/     # Lead-scoped conversations, pre-unlock contact-leak detection
+ ├── notification/  # In-app notifications (the entry point every module calls)
+ ├── booking/       # Post-unlock booking confirmation
+ ├── transport/     # TRANSPORT-category vendor listings and trip details
  └── health/        # Unauthenticated connectivity check
 ```
+
+### Try the Phase 4 flow
+
+```bash
+# A vendor starts a conversation about a lead and messages the referrer —
+# messages containing what looks like a phone number or email are blocked
+# until the lead is UNLOCKED:
+curl -X POST http://localhost:8080/api/v1/leads/<leadId>/conversations \
+  -H "Authorization: Bearer <vendor accessToken>"
+
+curl -X POST http://localhost:8080/api/v1/conversations/<conversationId>/messages \
+  -H "Authorization: Bearer <vendor accessToken>" -H "Content-Type: application/json" \
+  -d '{"content":"Is the venue indoor or outdoor?"}'
+
+# Once a lead unlocks, a Booking is auto-created — confirm it after the
+# vendor and referrer/host finalize details off-platform:
+curl -X PATCH http://localhost:8080/api/v1/bookings/<bookingId>/confirm \
+  -H "Authorization: Bearer <vendor accessToken>" -H "Content-Type: application/json" \
+  -d '{}'
+
+# Either party can then leave a verified review (anchored to the LeadUnlock):
+curl -X POST http://localhost:8080/api/v1/reviews \
+  -H "Authorization: Bearer <referrer accessToken>" -H "Content-Type: application/json" \
+  -d '{"revieweeId":"<vendor user id>","context":"REFERRER_RATING","leadUnlockId":"<leadUnlockId>","rating":5,"comment":"Great to work with"}'
+
+# Check notifications:
+curl http://localhost:8080/api/v1/notifications/me \
+  -H "Authorization: Bearer <accessToken>"
+```
+
+### Phase 4 scoping notes
+
+- **Host has no user account anywhere in this schema.** Event only stores
+  plain `hostName`/`hostPhone`/`hostEmail` text fields, not a FK to
+  `users`. This genuinely constrains two things the spec describes:
+  - Review contexts `HOST_TO_VENDOR`/`VENDOR_TO_HOST` can't be submitted
+    or received by an actual Host account. In this implementation, both
+    are the referrer acting as the host's proxy — see
+    `LeadService.getUnlockParticipants`'s Javadoc for the full reasoning.
+    Only real User-to-User pairs (the two participants of a completed
+    LeadUnlock) can be verified reviewers/reviewees.
+  - Messaging is scoped to referrer↔vendor conversations, not
+    host↔vendor — there's no host account to converse with directly.
+- **Notification dispatch is in-app only.** No email/SMS/push provider is
+  wired up anywhere in this codebase, so building that dispatch layer now
+  would be untestable dead code. `NotificationService.notify(...)` is the
+  single entry point every other module already calls; adding a real
+  channel later is additive, not a rewrite.
+- **Booking fee tracking exists; fee *collection* doesn't.** The spec
+  marks the booking fee "optional" without specifying its collection
+  mechanics (who initiates it, refund policy if the booking falls through
+  afterward). `Booking.bookingFeeAmount` is a real field a vendor can
+  record on confirmation, but there's no Daraja STK push wired to it yet —
+  guessing at that design risked building the wrong money-flow shape for
+  an explicitly optional feature.
+- **A real circular-dependency trap, caught and fixed while building
+  this phase**: `LeadService` and `BookingService` initially depended on
+  each other directly (lead creates the booking; booking asks lead who
+  the participants are for ownership checks). With constructor injection,
+  that's a `BeanCurrentlyInCreationException` at Spring startup, not just
+  a style smell. Fixed with a `LeadUnlockedEvent` — the same
+  event-publishing pattern already used to decouple `payment/` from
+  `lead/` in Phase 3.
 
 ### Try the Phase 3 money flow
 
