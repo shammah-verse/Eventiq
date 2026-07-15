@@ -17,6 +17,7 @@ import com.eventiq.backend.wallet.repository.WalletTransactionRepository;
 import com.eventiq.backend.wallet.repository.WithdrawalRequestRepository;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +64,7 @@ public class WalletService {
     private final WithdrawalRequestRepository withdrawalRequestRepository;
     private final UserService userService;
     private final com.eventiq.backend.notification.service.NotificationService notificationService;
+    private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
 
     @Transactional
     public Wallet getOrCreateForUser(UUID userId) {
@@ -142,6 +144,14 @@ public class WalletService {
         WalletTransaction saved = walletTransactionRepository.save(transaction);
         log.info("Wallet {} {} {} (ref {}:{}) — new balance {}",
                 wallet.getId(), type, amount, referenceType, referenceId, newBalance);
+
+        // actorId is null here — these mutations are system-triggered
+        // (e.g. a lead unlock crediting the referrer), not performed "by"
+        // an admin or the account holder themselves, so there is no
+        // meaningful human actor to attribute this to.
+        auditLogService.recordBestEffort(null, "WALLET_" + type, "WALLET_TRANSACTION", saved.getId(),
+                null, Map.of("amount", amount, "referenceType", referenceType, "referenceId", referenceId.toString(), "newBalance", newBalance));
+
         return saved;
     }
 
@@ -226,7 +236,12 @@ public class WalletService {
         request.setStatus(WithdrawalStatus.APPROVED);
         request.setProcessedBy(userService.getById(adminUserId));
         request.setProcessedAt(java.time.Instant.now());
-        return withdrawalRequestRepository.save(request);
+        WithdrawalRequest saved = withdrawalRequestRepository.save(request);
+
+        auditLogService.recordBestEffort(adminUserId, "WITHDRAWAL_APPROVED", "WITHDRAWAL_REQUEST", request.getId(),
+                Map.of("status", "PENDING"), Map.of("status", "APPROVED", "amount", request.getAmount()));
+
+        return saved;
     }
 
     @Transactional
@@ -236,7 +251,12 @@ public class WalletService {
         request.setProcessedBy(userService.getById(adminUserId));
         request.setProcessedAt(java.time.Instant.now());
         request.setFailureReason(reason);
-        return withdrawalRequestRepository.save(request);
+        WithdrawalRequest saved = withdrawalRequestRepository.save(request);
+
+        auditLogService.recordBestEffort(adminUserId, "WITHDRAWAL_REJECTED", "WITHDRAWAL_REQUEST", request.getId(),
+                Map.of("status", "PENDING"), Map.of("status", "REJECTED", "reason", reason != null ? reason : ""));
+
+        return saved;
     }
 
     @Transactional
