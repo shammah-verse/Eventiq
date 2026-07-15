@@ -63,6 +63,8 @@ public class LeadService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final WalletService walletService;
     private final UserService userService;
+    private final com.eventiq.backend.notification.service.NotificationService notificationService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
      * Opens a Lead for a newly submitted Event, snapshotting whichever
@@ -148,6 +150,45 @@ public class LeadService {
     }
 
     /**
+     * Public entry point for review/: the two real User ids behind a
+     * completed LeadUnlock (the referrer who submitted the event, and the
+     * vendor who unlocked it). Used to validate that a "verified" review
+     * (one anchored to a leadUnlockId) is actually between the two real
+     * participants of that transaction, not an arbitrary pairing.
+     *
+     * Scoping note: the spec's Section 4 review contexts include
+     * HOST_TO_VENDOR and VENDOR_TO_HOST, but the Host in this schema has no
+     * user account at all (Event stores plain hostName/hostPhone/hostEmail
+     * fields, not a FK to users) — there is no real "host" User id to be
+     * either side of a review. In this implementation, HOST_TO_VENDOR
+     * reviews are submitted by the referrer as the host's proxy (the
+     * referrer is the one with both a real account and a direct
+     * relationship to the host), and this method only ever validates the
+     * generic "reviewer and reviewee are the two real participants of this
+     * transaction" invariant — it does not attempt to enforce which
+     * specific direction a given context label implies, since the schema
+     * can't fully represent that distinction without a host account
+     * concept this phase doesn't introduce.
+     */
+    @Transactional(readOnly = true)
+    public UnlockParticipants getUnlockParticipants(UUID leadUnlockId) {
+        LeadUnlock unlock = leadUnlockRepository.findById(leadUnlockId)
+                .orElseThrow(() -> ResourceNotFoundException.of("LeadUnlock", leadUnlockId));
+        Lead lead = getById(unlock.getLeadId());
+        return new UnlockParticipants(lead.getEvent().getReferrer().getId(), unlock.getVendor().getUser().getId());
+    }
+
+    public record UnlockParticipants(UUID referrerUserId, UUID vendorUserId) {
+        public boolean includes(UUID userId) {
+            return referrerUserId.equals(userId) || vendorUserId.equals(userId);
+        }
+
+        public UUID otherParty(UUID userId) {
+            return referrerUserId.equals(userId) ? vendorUserId : referrerUserId;
+        }
+    }
+
+    /**
      * Vendor-initiated unlock attempt. This is the method Section 5.1
      * describes: locks the lead exclusively (via LeadLockService, its own
      * short transaction — see that class's Javadoc for why this method
@@ -224,7 +265,10 @@ public class LeadService {
         unlock.setVendor(vendor);
         unlock.setPaymentTransaction(paymentTransaction);
         unlock.setPaidAmount(event.amount());
-        leadUnlockRepository.save(unlock);
+        LeadUnlock savedUnlock = leadUnlockRepository.save(unlock);
+
+        eventPublisher.publishEvent(new LeadUnlockedEvent(
+                savedUnlock.getId(), vendor.getUser().getId(), lead.getEvent().getReferrer().getId()));
 
         walletService.credit(
                 lead.getEvent().getReferrer().getId(),
@@ -242,8 +286,17 @@ public class LeadService {
         log.info("Lead {} unlocked by vendor {} for {} (referrer credited {})",
                 lead.getId(), vendor.getId(), event.amount(), lead.getCommissionRule().getReferrerShare());
 
-        // Notification dispatch ("your lead was unlocked, wallet credited" /
-        // "contact details unlocked") is notification/'s job — Phase 4.
+        notificationService.notify(
+                lead.getEvent().getReferrer().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.LEAD_UNLOCKED_WALLET_CREDITED,
+                "Your lead was unlocked",
+                "A vendor unlocked your lead and your wallet has been credited " + lead.getCommissionRule().getReferrerShare() + ".");
+
+        notificationService.notify(
+                vendor.getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.CONTACT_DETAILS_UNLOCKED,
+                "Contact details unlocked",
+                "You can now view the host's contact details for this lead.");
     }
 
     /** Payment failed or was cancelled — release the lock immediately rather than waiting for the reaper. */
@@ -354,6 +407,13 @@ public class LeadService {
 
         log.info("Dispute {} approved by admin {} — refunded {} to vendor {}",
                 disputeId, adminUserId, unlock.getPaidAmount(), unlock.getVendor().getId());
+
+        notificationService.notify(
+                unlock.getVendor().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.DISPUTE_APPROVED,
+                "Your refund was approved",
+                "Your dispute was approved and " + unlock.getPaidAmount() + " has been credited back to your wallet.");
+
         return saved;
     }
 
@@ -364,7 +424,15 @@ public class LeadService {
         dispute.setResolvedBy(userService.getById(adminUserId));
         dispute.setResolvedAt(Instant.now());
         dispute.setResolutionNote(resolutionNote);
-        return leadDisputeRepository.save(dispute);
+        LeadDispute saved = leadDisputeRepository.save(dispute);
+
+        notificationService.notify(
+                dispute.getVendor().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.DISPUTE_REJECTED,
+                "Your dispute was rejected",
+                resolutionNote != null ? resolutionNote : "Your dispute was reviewed and rejected.");
+
+        return saved;
     }
 
     private LeadDispute getPendingDisputeOrThrow(UUID disputeId) {

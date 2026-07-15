@@ -62,6 +62,7 @@ public class WalletService {
     private final WalletTransactionRepository walletTransactionRepository;
     private final WithdrawalRequestRepository withdrawalRequestRepository;
     private final UserService userService;
+    private final com.eventiq.backend.notification.service.NotificationService notificationService;
 
     @Transactional
     public Wallet getOrCreateForUser(UUID userId) {
@@ -251,7 +252,13 @@ public class WalletService {
         WithdrawalRequest request = getById(withdrawalRequestId);
         request.setStatus(WithdrawalStatus.COMPLETED);
         request.setProcessedAt(java.time.Instant.now());
-        return withdrawalRequestRepository.save(request);
+        WithdrawalRequest saved = withdrawalRequestRepository.save(request);
+        notificationService.notify(
+                request.getWallet().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.WITHDRAWAL_COMPLETED,
+                "Withdrawal completed",
+                "Your withdrawal of " + request.getAmount() + " has been sent to your M-Pesa number.");
+        return saved;
     }
 
     /** Transfer failed after funds were already reserved at approval — reverse the debit. */
@@ -262,7 +269,13 @@ public class WalletService {
                 "Reversal: withdrawal " + request.getId() + " failed (" + reason + ")");
         request.setStatus(WithdrawalStatus.FAILED);
         request.setFailureReason(reason);
-        return withdrawalRequestRepository.save(request);
+        WithdrawalRequest saved = withdrawalRequestRepository.save(request);
+        notificationService.notify(
+                request.getWallet().getUser().getId(),
+                com.eventiq.backend.notification.entity.NotificationType.WITHDRAWAL_FAILED,
+                "Withdrawal failed",
+                "Your withdrawal of " + request.getAmount() + " could not be completed and has been credited back to your wallet.");
+        return saved;
     }
 
     /** Used by payment/ to fetch an approved withdrawal before triggering the B2C transfer. */
