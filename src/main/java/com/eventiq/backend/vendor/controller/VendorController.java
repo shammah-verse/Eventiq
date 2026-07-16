@@ -120,8 +120,8 @@ public class VendorController {
     @PreAuthorize("hasAuthority('VENDOR_APPROVE')")
     @Operation(summary = "Approve, reject, or suspend a vendor's verification status")
     public ResponseEntity<VendorProfileResponse> decideVerification(
-            @PathVariable UUID vendorId, @Valid @RequestBody VerificationDecisionRequest request) {
-        var profile = vendorProfileService.decideVerification(vendorId, request);
+            @PathVariable UUID vendorId, @Valid @RequestBody VerificationDecisionRequest request, Authentication authentication) {
+        var profile = vendorProfileService.decideVerification(vendorId, request, userId(authentication));
         return ResponseEntity.ok(vendorMapper.toResponse(profile));
     }
 

@@ -38,6 +38,7 @@ public class VendorProfileService {
 
     private final VendorProfileRepository vendorProfileRepository;
     private final UserService userService;
+    private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
 
     @Transactional
     public VendorProfile createProfile(UUID userId, VendorProfileRequest request) {
@@ -99,12 +100,18 @@ public class VendorProfileService {
      * bolting a free-text column onto VendorProfile now.
      */
     @Transactional
-    public VendorProfile decideVerification(UUID vendorProfileId, VerificationDecisionRequest decision) {
+    public VendorProfile decideVerification(UUID vendorProfileId, VerificationDecisionRequest decision, UUID adminUserId) {
         VendorProfile profile = getById(vendorProfileId);
+        VerificationStatus previousStatus = profile.getVerificationStatus();
         profile.setVerificationStatus(decision.decision());
         VendorProfile saved = vendorProfileRepository.save(profile);
         log.info("Vendor {} verification set to {} (reason: {})",
                 vendorProfileId, decision.decision(), decision.reason());
+
+        auditLogService.recordBestEffort(adminUserId, "VENDOR_VERIFICATION_DECISION", "VENDOR_PROFILE", vendorProfileId,
+                java.util.Map.of("verificationStatus", previousStatus.name()),
+                java.util.Map.of("verificationStatus", decision.decision().name(), "reason", decision.reason() != null ? decision.reason() : ""));
+
         return saved;
     }
 

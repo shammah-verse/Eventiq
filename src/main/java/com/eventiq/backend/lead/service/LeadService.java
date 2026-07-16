@@ -30,6 +30,7 @@ import com.eventiq.backend.vendor.service.VendorProfileService;
 import com.eventiq.backend.wallet.service.WalletService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -65,6 +66,7 @@ public class LeadService {
     private final UserService userService;
     private final com.eventiq.backend.notification.service.NotificationService notificationService;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
 
     /**
      * Opens a Lead for a newly submitted Event, snapshotting whichever
@@ -297,6 +299,10 @@ public class LeadService {
                 com.eventiq.backend.notification.entity.NotificationType.CONTACT_DETAILS_UNLOCKED,
                 "Contact details unlocked",
                 "You can now view the host's contact details for this lead.");
+
+        auditLogService.recordBestEffort(null, "LEAD_UNLOCKED", "LEAD", lead.getId(),
+                Map.of("status", "PENDING_PAYMENT"),
+                Map.of("status", "UNLOCKED", "vendorId", vendor.getId().toString(), "paidAmount", event.amount()));
     }
 
     /** Payment failed or was cancelled — release the lock immediately rather than waiting for the reaper. */
@@ -414,6 +420,10 @@ public class LeadService {
                 "Your refund was approved",
                 "Your dispute was approved and " + unlock.getPaidAmount() + " has been credited back to your wallet.");
 
+        auditLogService.recordBestEffort(adminUserId, "DISPUTE_APPROVED", "LEAD_DISPUTE", dispute.getId(),
+                Map.of("status", "PENDING"),
+                Map.of("status", "APPROVED", "refundedAmount", unlock.getPaidAmount(), "resolutionNote", resolutionNote != null ? resolutionNote : ""));
+
         return saved;
     }
 
@@ -431,6 +441,9 @@ public class LeadService {
                 com.eventiq.backend.notification.entity.NotificationType.DISPUTE_REJECTED,
                 "Your dispute was rejected",
                 resolutionNote != null ? resolutionNote : "Your dispute was reviewed and rejected.");
+
+        auditLogService.recordBestEffort(adminUserId, "DISPUTE_REJECTED", "LEAD_DISPUTE", dispute.getId(),
+                Map.of("status", "PENDING"), Map.of("status", "REJECTED", "resolutionNote", resolutionNote != null ? resolutionNote : ""));
 
         return saved;
     }
