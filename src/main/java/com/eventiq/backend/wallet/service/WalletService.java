@@ -67,6 +67,11 @@ public class WalletService {
     private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
     private final com.eventiq.backend.fraud.service.FraudCheckService fraudCheckService;
 
+    @Transactional(readOnly = true)
+    public java.math.BigDecimal getTotalPlatformBalance() {
+        return walletRepository.sumAllBalances();
+    }
+
     @Transactional
     public Wallet getOrCreateForUser(UUID userId) {
         return walletRepository.findByUserId(userId)

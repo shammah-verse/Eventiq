@@ -24,4 +24,7 @@ public interface WalletRepository extends JpaRepository<Wallet, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT w FROM Wallet w WHERE w.user.id = :userId")
     Optional<Wallet> findByUserIdForUpdate(@Param("userId") UUID userId);
+
+    @Query("SELECT COALESCE(SUM(w.balance), 0) FROM Wallet w")
+    java.math.BigDecimal sumAllBalances();
 }

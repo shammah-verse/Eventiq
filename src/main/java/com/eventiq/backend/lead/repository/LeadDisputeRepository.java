@@ -16,6 +16,8 @@ public interface LeadDisputeRepository extends JpaRepository<LeadDispute, UUID> 
 
     List<LeadDispute> findByStatusOrderByCreatedAtAsc(DisputeStatus status);
 
+    long countByVendorIdAndStatus(UUID vendorId, DisputeStatus status);
+
     /** Used to enforce Section 5.3's rolling-30-day free-refund cap. */
     @Query("""
             SELECT COUNT(d) FROM LeadDispute d

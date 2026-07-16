@@ -15,6 +15,8 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
 
     Optional<Lead> findByEventId(UUID eventId);
 
+    long countByStatus(com.eventiq.backend.lead.entity.LeadStatus status);
+
     /**
      * The exclusivity lock itself — see Lead's and LeadLockService's
      * Javadoc. Every vendor racing to unlock the same lead calls this;

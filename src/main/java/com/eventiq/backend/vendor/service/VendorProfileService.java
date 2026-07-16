@@ -115,6 +115,11 @@ public class VendorProfileService {
         return saved;
     }
 
+    @Transactional(readOnly = true)
+    public long countByVerificationStatus(VerificationStatus status) {
+        return vendorProfileRepository.countByVerificationStatus(status);
+    }
+
     /**
      * Public search entry point for search/ (per Section 2, it calls this
      * rather than touching {@link VendorProfileRepository} directly).

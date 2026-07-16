@@ -151,6 +151,31 @@ public class LeadService {
     public record NearbyLead(UUID leadId, double distanceMeters) {
     }
 
+    // -------------------------------------------------------------------
+    // Read-only aggregates for analytics/ to call through
+    // -------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public long countByStatus(LeadStatus status) {
+        return leadRepository.countByStatus(status);
+    }
+
+    @Transactional(readOnly = true)
+    public java.math.BigDecimal getPlatformUnlockRevenue() {
+        return leadUnlockRepository.sumPaidAmountPlatformWide();
+    }
+
+    public record VendorUnlockStats(long unlockCount, java.math.BigDecimal totalSpent, long activeDisputeCount) {
+    }
+
+    @Transactional(readOnly = true)
+    public VendorUnlockStats getVendorUnlockStats(UUID vendorProfileId) {
+        long unlockCount = leadUnlockRepository.countByVendorId(vendorProfileId);
+        java.math.BigDecimal totalSpent = leadUnlockRepository.sumPaidAmountForVendor(vendorProfileId);
+        long activeDisputes = leadDisputeRepository.countByVendorIdAndStatus(vendorProfileId, DisputeStatus.PENDING);
+        return new VendorUnlockStats(unlockCount, totalSpent, activeDisputes);
+    }
+
     /**
      * Public entry point for review/: the two real User ids behind a
      * completed LeadUnlock (the referrer who submitted the event, and the
