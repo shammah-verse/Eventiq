@@ -28,6 +28,7 @@ public class CommissionRuleService {
 
     private final CommissionRuleRepository commissionRuleRepository;
     private final EventTypeRepository eventTypeRepository;
+    private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
 
     /**
      * Creates a new rule and activates it, deactivating whatever was
@@ -37,7 +38,7 @@ public class CommissionRuleService {
      * if this method is ever called concurrently for the same event type.
      */
     @Transactional
-    public CommissionRule createAndActivate(CommissionRuleRequest request) {
+    public CommissionRule createAndActivate(CommissionRuleRequest request, UUID adminUserId) {
         if (request.referrerShare().add(request.platformShare()).signum() == 0) {
             throw new BadRequestException("INVALID_COMMISSION_SPLIT", "referrerShare + platformShare must be greater than zero");
         }
@@ -57,6 +58,12 @@ public class CommissionRuleService {
         CommissionRule saved = commissionRuleRepository.save(rule);
         log.info("Activated commission rule {} for event type {} (unlockPrice={})",
                 saved.getId(), eventType.getName(), saved.getUnlockPrice());
+
+        auditLogService.recordBestEffort(adminUserId, "COMMISSION_RULE_ACTIVATED", "COMMISSION_RULE", saved.getId(),
+                null,
+                java.util.Map.of("eventTypeId", eventType.getId().toString(), "unlockPrice", saved.getUnlockPrice(),
+                        "referrerShare", saved.getReferrerShare(), "platformShare", saved.getPlatformShare()));
+
         return saved;
     }
 

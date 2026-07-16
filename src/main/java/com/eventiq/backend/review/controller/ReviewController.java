@@ -53,15 +53,17 @@ public class ReviewController {
     @PatchMapping("/api/v1/admin/reviews/{reviewId}/remove")
     @PreAuthorize("hasAuthority('REVIEW_MODERATE')")
     @Operation(summary = "Remove a review from public display")
-    public ResponseEntity<ReviewResponse> remove(@PathVariable UUID reviewId) {
-        return ResponseEntity.ok(toResponse(reviewService.moderate(reviewId, ModerationStatus.REMOVED)));
+    public ResponseEntity<ReviewResponse> remove(@PathVariable UUID reviewId, Authentication authentication) {
+        return ResponseEntity.ok(toResponse(reviewService.moderate(
+                reviewId, ModerationStatus.REMOVED, (UUID) authentication.getPrincipal())));
     }
 
     @PatchMapping("/api/v1/admin/reviews/{reviewId}/restore")
     @PreAuthorize("hasAuthority('REVIEW_MODERATE')")
     @Operation(summary = "Restore a previously removed review")
-    public ResponseEntity<ReviewResponse> restore(@PathVariable UUID reviewId) {
-        return ResponseEntity.ok(toResponse(reviewService.moderate(reviewId, ModerationStatus.PUBLISHED)));
+    public ResponseEntity<ReviewResponse> restore(@PathVariable UUID reviewId, Authentication authentication) {
+        return ResponseEntity.ok(toResponse(reviewService.moderate(
+                reviewId, ModerationStatus.PUBLISHED, (UUID) authentication.getPrincipal())));
     }
 
     private ReviewResponse toResponse(Review review) {
