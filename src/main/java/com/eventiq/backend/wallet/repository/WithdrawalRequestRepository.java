@@ -13,4 +13,8 @@ public interface WithdrawalRequestRepository extends JpaRepository<WithdrawalReq
     Optional<WithdrawalRequest> findByIdAndWalletId(UUID id, UUID walletId);
 
     List<WithdrawalRequest> findByStatusOrderByRequestedAtAsc(com.eventiq.backend.wallet.entity.WithdrawalStatus status);
+
+    long countByWalletIdAndStatus(UUID walletId, com.eventiq.backend.wallet.entity.WithdrawalStatus status);
+
+    long countByWalletIdAndRequestedAtAfter(UUID walletId, java.time.Instant since);
 }

@@ -65,6 +65,7 @@ public class WalletService {
     private final UserService userService;
     private final com.eventiq.backend.notification.service.NotificationService notificationService;
     private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
+    private final com.eventiq.backend.fraud.service.FraudCheckService fraudCheckService;
 
     @Transactional
     public Wallet getOrCreateForUser(UUID userId) {
@@ -204,7 +205,14 @@ public class WalletService {
         request.setAmount(amount);
         request.setPhoneNumber(phoneNumber);
         request.setStatus(WithdrawalStatus.PENDING);
-        return withdrawalRequestRepository.save(request);
+        WithdrawalRequest saved = withdrawalRequestRepository.save(request);
+
+        int priorCompletedCount = (int) withdrawalRequestRepository.countByWalletIdAndStatus(wallet.getId(), WithdrawalStatus.COMPLETED);
+        int requestsInLast24h = (int) withdrawalRequestRepository.countByWalletIdAndRequestedAtAfter(
+                wallet.getId(), java.time.Instant.now().minus(24, java.time.temporal.ChronoUnit.HOURS));
+        fraudCheckService.assessWithdrawalRisk(saved.getId(), wallet.getId(), amount, priorCompletedCount, requestsInLast24h);
+
+        return saved;
     }
 
     @Transactional(readOnly = true)

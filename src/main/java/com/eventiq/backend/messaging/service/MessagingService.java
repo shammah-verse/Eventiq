@@ -41,6 +41,7 @@ public class MessagingService {
     private final LeadService leadService;
     private final UserService userService;
     private final com.eventiq.backend.notification.service.NotificationService notificationService;
+    private final com.eventiq.backend.fraud.service.FraudCheckService fraudCheckService;
 
     @Transactional
     public Conversation startOrGetConversation(UUID leadId, UUID vendorUserId) {
@@ -63,14 +64,18 @@ public class MessagingService {
         Lead lead = conversation.getLead();
 
         if (lead.getStatus() != LeadStatus.UNLOCKED && ContactLeakDetector.containsLikelyContactInfo(content)) {
-            // Deliberately not logging the raw content — the whole point is
-            // this might contain a phone number or email; echoing it into
-            // application logs would just relocate the leak rather than
-            // prevent it. Length + ids are enough for fraud/ (Phase 5) to
-            // later correlate repeat offenders without a full flags table
-            // yet.
+            // Deliberately not logging the raw content, and not passing it
+            // to fraud/ either — the whole point is this might contain a
+            // phone number or email; persisting it anywhere (logs, a flag's
+            // reason text) would just relocate the leak rather than
+            // prevent it. The flag records that an attempt happened and by
+            // whom, which is what a reviewer actually needs.
             log.warn("Blocked a message on conversation {} from sender {} — likely contact info before unlock (length={})",
                     conversationId, senderId, content != null ? content.length() : 0);
+            fraudCheckService.flag(
+                    com.eventiq.backend.fraud.entity.FraudTargetType.MESSAGE, conversationId,
+                    "PRE_UNLOCK_CONTACT_INFO_ATTEMPT", 30,
+                    "Sender " + senderId + " attempted to share contact details before lead unlock");
             throw new BadRequestException("CONTACT_INFO_BLOCKED",
                     "This message appears to contain contact details, which can't be shared before the lead is unlocked");
         }
