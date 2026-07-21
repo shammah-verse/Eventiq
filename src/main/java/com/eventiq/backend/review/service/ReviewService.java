@@ -40,6 +40,7 @@ public class ReviewService {
     private final UserService userService;
     private final LeadService leadService;
     private final VendorProfileService vendorProfileService;
+    private final com.eventiq.backend.audit.service.AuditLogService auditLogService;
 
     @Transactional
     public Review submit(UUID reviewerId, ReviewSubmitRequest request) {
@@ -84,12 +85,18 @@ public class ReviewService {
     }
 
     @Transactional
-    public Review moderate(UUID reviewId, ModerationStatus status) {
+    public Review moderate(UUID reviewId, ModerationStatus status, UUID adminUserId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> ResourceNotFoundException.of("Review", reviewId));
+        ModerationStatus previousStatus = review.getModerationStatus();
         review.setModerationStatus(status);
         Review saved = reviewRepository.save(review);
         log.info("Review {} moderation status set to {}", reviewId, status);
+
+        auditLogService.recordBestEffort(adminUserId, "REVIEW_MODERATION_DECISION", "REVIEW", reviewId,
+                java.util.Map.of("moderationStatus", previousStatus.name()),
+                java.util.Map.of("moderationStatus", status.name()));
+
         return saved;
     }
 

@@ -16,6 +16,8 @@ public interface VendorProfileRepository extends JpaRepository<VendorProfile, UU
 
     boolean existsByUserId(UUID userId);
 
+    long countByVerificationStatus(com.eventiq.backend.vendor.entity.VerificationStatus status);
+
     /**
      * Locked read for the rating-average update in
      * VendorProfileService.recordRating — concurrent reviews landing at the

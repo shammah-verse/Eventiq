@@ -11,10 +11,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/commission-rules")
@@ -27,8 +30,9 @@ public class CommissionRuleController {
 
     @PostMapping
     @Operation(summary = "Create and activate a new commission rule for an event type")
-    public ResponseEntity<CommissionRuleResponse> create(@Valid @RequestBody CommissionRuleRequest request) {
-        CommissionRule rule = commissionRuleService.createAndActivate(request);
+    public ResponseEntity<CommissionRuleResponse> create(
+            @Valid @RequestBody CommissionRuleRequest request, Authentication authentication) {
+        CommissionRule rule = commissionRuleService.createAndActivate(request, (UUID) authentication.getPrincipal());
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(rule));
     }
 

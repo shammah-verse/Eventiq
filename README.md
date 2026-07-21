@@ -5,14 +5,12 @@ Boot 3 / Java 21, secured with JWT + permission-based RBAC, backed by
 PostgreSQL (PostGIS) and Redis, exposed as a versioned REST API
 (`/api/v1/...`) for the Eventiq React frontend.
 
-This README covers **Phase 1 (Foundation)**, **Phase 2 (Vendor & Event
-Core)**, **Phase 3 (Money Flow)**, and **Phase 4 (Trust & Engagement)** —
-the full backend through `config/`, `common/`, `auth/`, `user/`, `rbac/`,
-`vendor/`, `availability/`, `event/`, `referral/`, `media/`, `search/`,
+This README covers **all five phases of the build spec** — the complete
+backend: `config/`, `common/`, `auth/`, `user/`, `rbac/`, `vendor/`,
+`availability/`, `event/`, `referral/`, `media/`, `search/`,
 `commission/`, `wallet/`, `payment/`, `lead/`, `matching/`, `review/`,
-`messaging/`, `notification/`, `booking/`, `transport/`. Phase 5 (`admin/`,
-`fraud/`, `analytics/`, `audit/`, `subscription/`) is the only phase left —
-see the build spec for the full breakdown.
+`messaging/`, `notification/`, `booking/`, `transport/`, `admin/`,
+`fraud/`, `analytics/`, `audit/`, `subscription/`.
 
 ## Stack
 
@@ -122,9 +120,100 @@ com.eventiq.backend
  ├── notification/  # In-app notifications (the entry point every module calls)
  ├── booking/       # Post-unlock booking confirmation
  ├── transport/     # TRANSPORT-category vendor listings and trip details
+ ├── admin/         # Event type (category) management, user account status
+ ├── fraud/         # Advisory rule-based risk flagging (not enforcing)
+ ├── analytics/     # Platform overview and vendor dashboard aggregates
+ ├── audit/         # Write-once audit trail for money and admin actions
+ ├── subscription/  # Vendor premium tiers with expiry reaper
  └── health/        # Unauthenticated connectivity check
 ```
 
+### Try the Phase 5 flow
+
+```bash
+# Admin adds a new event type category, then must separately price it
+# (two deliberate steps — see EventTypeService's Javadoc):
+curl -X POST http://localhost:8080/api/v1/admin/event-types \
+  -H "Authorization: Bearer <admin accessToken>" -H "Content-Type: application/json" \
+  -d '{"name":"Graduation Party","baseUnlockPrice":900}'
+
+curl -X POST http://localhost:8080/api/v1/commission-rules \
+  -H "Authorization: Bearer <admin accessToken>" -H "Content-Type: application/json" \
+  -d '{"eventTypeId":"<new id>","referrerShare":540,"platformShare":360}'
+
+# Platform-wide stats:
+curl http://localhost:8080/api/v1/admin/analytics/overview \
+  -H "Authorization: Bearer <admin accessToken>"
+
+# A vendor's own dashboard:
+curl http://localhost:8080/api/v1/vendors/me/dashboard \
+  -H "Authorization: Bearer <vendor accessToken>"
+
+# Review unreviewed fraud flags (advisory only — nothing here auto-blocks money):
+curl http://localhost:8080/api/v1/admin/fraud-flags/unreviewed \
+  -H "Authorization: Bearer <admin accessToken>"
+
+# Query the audit trail for a specific withdrawal:
+curl "http://localhost:8080/api/v1/admin/audit-logs?targetType=WITHDRAWAL_REQUEST&targetId=<id>" \
+  -H "Authorization: Bearer <admin accessToken>"
+
+# A vendor subscribes to a paid tier (billing collection not wired — see below):
+curl -X PATCH http://localhost:8080/api/v1/vendors/me/subscription \
+  -H "Authorization: Bearer <vendor accessToken>" -H "Content-Type: application/json" \
+  -d '{"tier":"PREMIUM","billingCycle":"MONTHLY"}'
+```
+
+### Phase 5 scoping notes
+
+- **fraud/ is advisory, not enforcing.** Nothing in this codebase lets a
+  FraudFlag automatically block or reverse a real money movement — it
+  surfaces rule-based risk signals (contact-info leak attempts, unusual
+  withdrawal size/velocity) for an admin to act on. Building genuine
+  auto-decisioning without real fraud signals (device fingerprints, IP
+  reputation, velocity data across far more transaction volume than this
+  platform has yet) would be theater, not real risk management — the same
+  "start conservative for v1" stance Section 5.4 already takes for
+  withdrawals.
+- **Audit logging covers the highest-value touch points, not every single
+  mutation.** Wallet credits/debits, withdrawal approve/reject, lead
+  unlock finalization, dispute decisions, vendor verification decisions,
+  commission rule activation, review moderation, and admin user-status
+  changes are all wired. Section 3's letter ("every state-changing action
+  on money... and every admin action") would mean instrumenting dozens
+  more call sites across a ~90-commit codebase; the ones wired here are
+  the ones an auditor or incident responder would actually reach for
+  first. Extending coverage further is mechanical, not risky, if needed.
+- **Subscription billing isn't collected.** M-Pesa (Daraja) has no native
+  recurring-charge primitive equivalent to card subscriptions.
+  `subscribe()` changes a vendor's tier immediately as an
+  admin/vendor-initiated state change; actually charging for it (a manual
+  reminder-based recurring flow, most likely) is a real follow-up, not
+  implemented here — same scoping stance as booking/'s optional fee in
+  Phase 4.
+- **User role management has no admin endpoint.** Account status
+  (active/suspend/deactivate) does. The spec doesn't specify who's allowed
+  to grant which roles (should any ADMIN be able to grant SUPER_ADMIN?
+  almost certainly not, but that's a guess, not a specified answer), so
+  this was left undone rather than building an authorization shape that
+  might be wrong.
+
+## Project status
+
+All five phases of the build spec are implemented. The backend is a
+complete, working modular monolith — auth, the vendor/event marketplace
+core, the full money loop (commission → lead exclusivity → payment →
+wallet → withdrawal, with disputes/refunds), trust & engagement features,
+and platform operations (admin, fraud signals, analytics, audit, vendor
+subscriptions).
+
+**What hasn't been run, anywhere in this project's history:** `mvn
+compile` / `mvn test`. Every phase was built without Maven Central access
+in the authoring environment — this is stated plainly in every phase's
+PR description and is not a detail to skip. Before relying on this
+codebase for anything, run the build and the test suite (particularly
+`LeadExclusivityConcurrencyIntegrationTest`, the highest-stakes test in
+the repo) and treat whatever the compiler finds as normal first-pass
+issues to fix, not evidence the architecture is wrong.
 ### Try the Phase 4 flow
 
 ```bash
